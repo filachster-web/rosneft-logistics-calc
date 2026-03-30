@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Логистическая наценка ТНП → АЗС Роснефть</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0c0f14; }
+    button { cursor: pointer; font-family: inherit; }
+    input:focus { border-color: #3b82f6 !important; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+
+    // ─── DATA & CONSTANTS ────────────────────────────────────────────────
+    const ZONES = [
+      { id: "z1", label: "0–30 км", km: 15, color: "#22c55e" },
+      { id: "z2", label: "30–60 км", km: 45, color: "#eab308" },
+      { id: "z3", label: "60–100 км", km: 80, color: "#f97316" },
+      { id: "z4", label: "100+ км", km: 120, color: "#ef4444" },
+    ];
+
+    const CATEGORIES = [
+      {
+        id: "fresh",
+        name: "Свежие продукты",
+        subtitle: "кофе, выпечка, сэндвичи, хот-доги",
+        icon: "🥐",
+        tempRegime: "+2…+15°C",
+        requiresRefer: true,
+        requiresChZ: true,
+        requiresMercury: true,
+        deliveryFreq: "ежедневно / через день",
+        shelfLife: "24–72 ч",
+        avgWeight: 0.3,
+        referSurcharge: 0.25,
+        chzTimeSurcharge: 0.08,
+        mercurySurcharge: 0.05,
+        urgencySurcharge: 0.10,
+      },
+      {
+        id: "dairy",
+        name: "Молочная продукция",
+        subtitle: "молоко, йогурты, сливки",
+        icon: "🥛",
+        tempRegime: "+2…+4°C",
+        requiresRefer: true,
+        requiresChZ: true,
+        requiresMercury: true,
+        deliveryFreq: "3–4 раза в неделю",
+        shelfLife: "5–14 дней",
+        avgWeight: 0.5,
+        referSurcharge: 0.25,
+        chzTimeSurcharge: 0.08,
+        mercurySurcharge: 0.05,
+        urgencySurcharge: 0.05,
+      },
+      {
+        id: "frozen",
+        name: "Замороженные п/ф",
+        subtitle: "полуфабрикаты, мороженое",
+        icon: "🧊",
+        tempRegime: "−18°C",
+        requiresRefer: true,
+        requiresChZ: false,
+        requiresMercury: true,
+        deliveryFreq: "2–3 раза в неделю",
+        shelfLife: "30–180 дней",
+        avgWeight: 1.0,
+        referSurcharge: 0.30,
+        chzTimeSurcharge: 0,
+        mercurySurcharge: 0.05,
+        urgencySurcharge: 0,
+      },
+      {
+        id: "snacks",
+        name: "Снеки и напитки",
+        subtitle: "чипсы, шоколад, вода, газировка",
+        icon: "🍫",
+        tempRegime: "без режима",
+        requiresRefer: false,
+        requiresChZ: true,
+        requiresMercury: false,
+        deliveryFreq: "2–3 раза в неделю",
+        shelfLife: "3–12 мес.",
+        avgWeight: 0.5,
+        referSurcharge: 0,
+        chzTimeSurcharge: 0.08,
+        mercurySurcharge: 0,
+        urgencySurcharge: 0,
+      },
+      {
+        id: "tobacco",
+        name: "Табачная продукция",
+        subtitle: "сигареты, стики, вейп",
+        icon: "🚬",
+        tempRegime: "без режима",
+        requiresRefer: false,
+        requiresChZ: true,
+        requiresMercury: false,
+        deliveryFreq: "2–3 раза в неделю",
+        shelfLife: "12+ мес.",
+        avgWeight: 0.05,
+        referSurcharge: 0,
+        chzTimeSurcharge: 0.10,
+        mercurySurcharge: 0,
+        urgencySurcharge: 0,
+      },
+      {
+        id: "oil",
+        name: "Автомасла",
+        subtitle: "моторные, трансмиссионные масла",
+        icon: "🛢️",
+        tempRegime: "без режима",
+        requiresRefer: false,
+        requiresChZ: false,
+        requiresMercury: false,
+        deliveryFreq: "1–2 раза в неделю",
+        shelfLife: "3–5 лет",
+        avgWeight: 4.0,
+        referSurcharge: 0,
+        chzTimeSurcharge: 0,
+        mercurySurcharge: 0,
+        urgencySurcharge: 0,
+      },
+      {
+        id: "nonfood",
+        name: "Прочие ТНП",
+        subtitle: "автохимия, аксессуары, гигиена",
+        icon: "🧴",
+        tempRegime: "без режима",
+        requiresRefer: false,
+        requiresChZ: false,
+        requiresMercury: false,
+        deliveryFreq: "1–2 раза в неделю",
+        shelfLife: "12+ мес.",
+        avgWeight: 0.8,
+        referSurcharge: 0,
+        chzTimeSurcharge: 0,
+        mercurySurcharge: 0,
+        urgencySurcharge: 0,
+      },
+    ];
+
+    const BASE_COST_PER_KG = { z1: 6.5, z2: 8.0, z3: 11.0, z4: 16.0 };
+
+    // ─── CALCULATION ENGINE ──────────────────────────────────────────────
+    function calcDeliveryCost(category, zone) {
+      const base = BASE_COST_PER_KG[zone.id];
+      const refer = base * category.referSurcharge;
+      const chz = base * category.chzTimeSurcharge;
+      const mercury = base * category.mercurySurcharge;
+      const urgency = base * category.urgencySurcharge;
+      return { base, refer, chz, mercury, urgency, total: base + refer + chz + mercury + urgency };
+    }
+
+    function calcMarkup(deliveryCostPerKg, purchasePrice, weight) {
+      if (!purchasePrice || !weight) return 0;
+      return (deliveryCostPerKg * weight / purchasePrice) * 100;
+    }
+
+    // ─── STYLES ──────────────────────────────────────────────────────────
+    const font = "'JetBrains Mono', 'Fira Code', monospace";
+    const fontSans = "'Segoe UI', 'SF Pro Display', system-ui, sans-serif";
+
+    const styles = {
+      app: { fontFamily: fontSans, background: "#0c0f14", color: "#e2e8f0", minHeight: "100vh" },
+      header: {
+        background: "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)",
+        borderBottom: "1px solid #1e3a5f",
+        padding: "28px 32px 24px",
+        position: "relative",
+        overflow: "hidden",
+      },
+      headerGlow: {
+        position: "absolute", top: "-50%", right: "-10%",
+        width: "400px", height: "400px", borderRadius: "50%",
+        background: "radial-gradient(circle, rgba(59,130,246,0.08) 0%, transparent 70%)",
+        pointerEvents: "none",
+      },
+      headerTitle: { fontSize: "22px", fontWeight: 700, color: "#f1f5f9", margin: 0, letterSpacing: "-0.02em", position: "relative" },
+      headerSub: { fontSize: "13px", color: "#64748b", marginTop: "6px", fontFamily: font, position: "relative" },
+      body: { padding: "24px 28px", maxWidth: "1400px", margin: "0 auto" },
+      sectionTitle: {
+        fontSize: "15px", fontWeight: 600, color: "#94a3b8",
+        textTransform: "uppercase", letterSpacing: "0.08em",
+        marginBottom: "16px", display: "flex", alignItems: "center", gap: "10px",
+      },
+      sectionLine: { flex: 1, height: "1px", background: "linear-gradient(90deg, #334155, transparent)" },
+      card: {
+        background: "#111827", border: "1px solid #1e293b",
+        borderRadius: "10px", padding: "20px", marginBottom: "16px", transition: "border-color 0.2s",
+      },
+      grid2: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" },
+      grid3: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "12px" },
+      badge: (color) => ({
+        display: "inline-flex", alignItems: "center", gap: "4px",
+        padding: "3px 10px", borderRadius: "6px", fontSize: "11px", fontWeight: 600,
+        fontFamily: font, background: color + "18", color: color, border: `1px solid ${color}30`,
+      }),
+      inputGroup: { display: "flex", flexDirection: "column", gap: "6px" },
+      label: { fontSize: "12px", color: "#64748b", fontWeight: 500 },
+      input: {
+        background: "#0f172a", border: "1px solid #1e293b", borderRadius: "8px",
+        padding: "10px 14px", color: "#e2e8f0", fontSize: "14px", fontFamily: font,
+        outline: "none", width: "100%", boxSizing: "border-box", transition: "border-color 0.2s",
+      },
+      table: { width: "100%", borderCollapse: "separate", borderSpacing: "0", fontSize: "13px", fontFamily: font },
+      th: {
+        textAlign: "left", padding: "10px 14px", color: "#64748b", fontWeight: 600,
+        fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.06em",
+        borderBottom: "1px solid #1e293b", whiteSpace: "nowrap",
+      },
+      td: { padding: "12px 14px", borderBottom: "1px solid #111827", whiteSpace: "nowrap" },
+      pill: (active) => ({
+        padding: "8px 16px", borderRadius: "8px",
+        border: active ? "1px solid #3b82f6" : "1px solid #1e293b",
+        background: active ? "#1e3a5f" : "#111827",
+        color: active ? "#93c5fd" : "#64748b",
+        cursor: "pointer", fontSize: "13px", fontWeight: 500,
+        transition: "all 0.2s", textAlign: "center",
+      }),
+      resultBox: (color) => ({
+        background: `${color}08`, border: `1px solid ${color}25`,
+        borderRadius: "10px", padding: "16px 20px",
+        display: "flex", flexDirection: "column", gap: "4px",
+      }),
+      bigNum: (color) => ({ fontSize: "28px", fontWeight: 700, fontFamily: font, color, letterSpacing: "-0.02em" }),
+      smallLabel: { fontSize: "11px", color: "#64748b", fontWeight: 500 },
+      methodBlock: {
+        background: "#0f172a", border: "1px solid #1e293b", borderRadius: "8px",
+        padding: "16px 20px", fontFamily: font, fontSize: "12px",
+        lineHeight: 1.8, color: "#94a3b8", marginBottom: "12px", whiteSpace: "pre-wrap",
+      },
+      catBtn: (active) => ({
+        display: "flex", alignItems: "center", gap: "10px",
+        padding: "12px 16px", borderRadius: "10px",
+        border: active ? "1px solid #3b82f6" : "1px solid #1e293b",
+        background: active ? "#0f172a" : "#111827",
+        cursor: "pointer", transition: "all 0.2s", textAlign: "left", width: "100%",
+      }),
+    };
+
+    // ─── COMPONENTS ──────────────────────────────────────────────────────
+    function Section({ title, children }) {
+      return (
+        <div style={{ marginBottom: "32px" }}>
+          <div style={styles.sectionTitle}>
+            {title}
+            <div style={styles.sectionLine} />
+          </div>
+          {children}
+        </div>
+      );
+    }
+
+    function ZoneBar({ zone, value, maxValue }) {
+      const pct = (value / maxValue) * 100;
+      return (
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
+          <div style={{ width: "90px", fontSize: "12px", color: "#94a3b8", fontFamily: font }}>{zone.label}</div>
+          <div style={{ flex: 1, height: "24px", background: "#0f172a", borderRadius: "6px", overflow: "hidden", position: "relative" }}>
+            <div style={{
+              width: `${pct}%`, height: "100%",
+              background: `linear-gradient(90deg, ${zone.color}90, ${zone.color})`,
+              borderRadius: "6px", transition: "width 0.5s ease", minWidth: "2px",
+            }} />
+          </div>
+          <div style={{ width: "80px", textAlign: "right", fontSize: "13px", fontFamily: font, color: zone.color, fontWeight: 600 }}>
+            {value.toFixed(1)} ₽/кг
+          </div>
+        </div>
+      );
+    }
+
+    // ─── MAIN APP ────────────────────────────────────────────────────────
+    function App() {
+      const [selectedCat, setSelectedCat] = useState("fresh");
+      const [purchasePrice, setPurchasePrice] = useState(200);
+      const [weight, setWeight] = useState(0.5);
+      const [selectedZone, setSelectedZone] = useState("z2");
+      const [deliveryModel, setDeliveryModel] = useState("route");
+
+      const category = CATEGORIES.find((c) => c.id === selectedCat);
+      const zone = ZONES.find((z) => z.id === selectedZone);
+      const singleMultiplier = deliveryModel === "single" ? 4.5 : 1;
+
+      const allZoneCosts = useMemo(() => {
+        return ZONES.map((z) => {
+          const c = calcDeliveryCost(category, z);
+          return { zone: z, ...c, adjusted: c.total * singleMultiplier };
+        });
+      }, [category, singleMultiplier]);
+
+      const currentCost = allZoneCosts.find((c) => c.zone.id === selectedZone);
+      const markupPct = calcMarkup(currentCost.adjusted, purchasePrice, weight);
+      const maxCost = Math.max(...allZoneCosts.map((c) => c.adjusted));
+
+      const fullMatrix = useMemo(() => {
+        return CATEGORIES.map((cat) => ({
+          category: cat,
+          zones: ZONES.map((z) => {
+            const c = calcDeliveryCost(cat, z);
+            const adj = c.total * singleMultiplier;
+            return { zone: z, cost: adj, markup: calcMarkup(adj, purchasePrice, cat.avgWeight) };
+          }),
+        }));
+      }, [singleMultiplier, purchasePrice]);
+
+      return (
+        <div style={styles.app}>
+          {/* HEADER */}
+          <div style={styles.header}>
+            <div style={styles.headerGlow} />
+            <h1 style={styles.headerTitle}>
+              Методика расчёта логистической наценки ТНП → АЗС Роснефть
+            </h1>
+            <div style={styles.headerSub}>
+              Московская область · Радиусы от МКАД · Сегментация по категориям
+            </div>
+          </div>
+
+          <div style={styles.body}>
+            {/* ─── FORMULA ─── */}
+            <Section title="Формула расчёта">
+              <div style={styles.methodBlock}>
+{`Наценка (%) = (Стоимость доставки ₽/кг × Вес товара, кг) / Закупочная цена × 100%
+
+Стоимость доставки = Базовая ставка зоны
+  + Рефрижераторная надбавка (0–30%)
+  + Надбавка ЧЗ / приёмка маркировки (0–10%)
+  + Надбавка ФГИС «Меркурий» (0–5%)
+  + Надбавка за срочность / скоропорт (0–10%)
+
+Базовые ставки (маршрутный развоз, 5 т, рефрижератор, 8–10 АЗС):
+  Зона 0–30 км   →  6,5 ₽/кг
+  Зона 30–60 км  →  8,0 ₽/кг
+  Зона 60–100 км → 11,0 ₽/кг
+  Зона 100+ км   → 16,0 ₽/кг
+
+Модель «единичная доставка Газелью 300 кг» → множитель ×4,5`}
+              </div>
+            </Section>
+
+            {/* ─── CATEGORY SELECTOR ─── */}
+            <Section title="1 · Выбор категории товара">
+              <div style={styles.grid3}>
+                {CATEGORIES.map((cat) => (
+                  <button key={cat.id} style={styles.catBtn(selectedCat === cat.id)} onClick={() => setSelectedCat(cat.id)}>
+                    <span style={{ fontSize: "24px" }}>{cat.icon}</span>
+                    <div>
+                      <div style={{ fontSize: "13px", fontWeight: 600, color: selectedCat === cat.id ? "#e2e8f0" : "#94a3b8" }}>
+                        {cat.name}
+                      </div>
+                      <div style={{ fontSize: "11px", color: "#475569", marginTop: "2px" }}>{cat.subtitle}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ ...styles.card, marginTop: "16px", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+                <span style={styles.badge(category.requiresRefer ? "#3b82f6" : "#475569")}>{category.tempRegime}</span>
+                {category.requiresRefer && (
+                  <span style={styles.badge("#06b6d4")}>❄️ Рефрижератор +{(category.referSurcharge * 100).toFixed(0)}%</span>
+                )}
+                {category.requiresChZ && (
+                  <span style={styles.badge("#a855f7")}>◻️ Честный ЗНАК +{(category.chzTimeSurcharge * 100).toFixed(0)}%</span>
+                )}
+                {category.requiresMercury && (
+                  <span style={styles.badge("#f59e0b")}>🔬 Меркурий +{(category.mercurySurcharge * 100).toFixed(0)}%</span>
+                )}
+                {category.urgencySurcharge > 0 && (
+                  <span style={styles.badge("#ef4444")}>⏱ Срочность +{(category.urgencySurcharge * 100).toFixed(0)}%</span>
+                )}
+                <span style={styles.badge("#64748b")}>📦 {category.deliveryFreq}</span>
+                <span style={styles.badge("#64748b")}>⏳ Срок: {category.shelfLife}</span>
+              </div>
+            </Section>
+
+            {/* ─── ZONE + MODEL ─── */}
+            <Section title="2 · Зона и модель доставки">
+              <div style={styles.grid2}>
+                <div style={styles.card}>
+                  <div style={{ fontSize: "12px", color: "#64748b", marginBottom: "12px", fontWeight: 600 }}>РАДИУС ОТ МКАД</div>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    {ZONES.map((z) => (
+                      <button key={z.id} style={{
+                        ...styles.pill(selectedZone === z.id),
+                        borderColor: selectedZone === z.id ? z.color : "#1e293b",
+                        color: selectedZone === z.id ? z.color : "#64748b",
+                        background: selectedZone === z.id ? z.color + "15" : "#111827",
+                      }} onClick={() => setSelectedZone(z.id)}>
+                        {z.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={styles.card}>
+                  <div style={{ fontSize: "12px", color: "#64748b", marginBottom: "12px", fontWeight: 600 }}>МОДЕЛЬ ДОСТАВКИ</div>
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <button style={styles.pill(deliveryModel === "route")} onClick={() => setDeliveryModel("route")}>🚛 Маршрутный развоз</button>
+                    <button style={styles.pill(deliveryModel === "single")} onClick={() => setDeliveryModel("single")}>🚐 Разовая Газель</button>
+                  </div>
+                </div>
+              </div>
+            </Section>
+
+            {/* ─── INPUTS ─── */}
+            <Section title="3 · Параметры товара">
+              <div style={{ ...styles.card, display: "flex", gap: "24px", flexWrap: "wrap" }}>
+                <div style={{ ...styles.inputGroup, minWidth: "180px", flex: 1 }}>
+                  <label style={styles.label}>Закупочная цена товара, ₽</label>
+                  <input type="number" value={purchasePrice}
+                    onChange={(e) => setPurchasePrice(Math.max(1, Number(e.target.value)))}
+                    style={styles.input} min="1" />
+                </div>
+                <div style={{ ...styles.inputGroup, minWidth: "180px", flex: 1 }}>
+                  <label style={styles.label}>Вес единицы товара, кг</label>
+                  <input type="number" value={weight} step="0.1"
+                    onChange={(e) => setWeight(Math.max(0.01, Number(e.target.value)))}
+                    style={styles.input} min="0.01" />
+                </div>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: "12px", flex: 1, minWidth: "180px" }}>
+                  <div style={{ fontSize: "12px", color: "#475569", lineHeight: 1.6 }}>
+                    Типичный вес для «{category.name}»:{" "}
+                    <strong style={{ color: "#94a3b8" }}>{category.avgWeight} кг</strong>
+                  </div>
+                </div>
+              </div>
+            </Section>
+
+            {/* ─── RESULTS ─── */}
+            <Section title="4 · Результат расчёта">
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px", marginBottom: "20px" }}>
+                <div style={styles.resultBox(zone.color)}>
+                  <div style={styles.smallLabel}>Стоимость доставки</div>
+                  <div style={styles.bigNum(zone.color)}>{currentCost.adjusted.toFixed(1)} <span style={{ fontSize: "16px" }}>₽/кг</span></div>
+                </div>
+                <div style={styles.resultBox("#3b82f6")}>
+                  <div style={styles.smallLabel}>Логистика на единицу</div>
+                  <div style={styles.bigNum("#60a5fa")}>{(currentCost.adjusted * weight).toFixed(1)} <span style={{ fontSize: "16px" }}>₽</span></div>
+                </div>
+                <div style={styles.resultBox(markupPct > 25 ? "#ef4444" : markupPct > 15 ? "#f97316" : "#22c55e")}>
+                  <div style={styles.smallLabel}>Наценка к закупочной цене</div>
+                  <div style={styles.bigNum(markupPct > 25 ? "#ef4444" : markupPct > 15 ? "#f97316" : "#22c55e")}>
+                    +{markupPct.toFixed(1)}<span style={{ fontSize: "16px" }}>%</span>
+                  </div>
+                </div>
+                <div style={styles.resultBox("#8b5cf6")}>
+                  <div style={styles.smallLabel}>Мин. розничная цена</div>
+                  <div style={styles.bigNum("#a78bfa")}>
+                    {(purchasePrice + currentCost.adjusted * weight).toFixed(0)} <span style={{ fontSize: "16px" }}>₽</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ ...styles.card, padding: "16px 20px" }}>
+                <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 600, marginBottom: "12px" }}>
+                  ДЕКОМПОЗИЦИЯ СТОИМОСТИ — {zone.label} от МКАД
+                </div>
+                <div style={{ display: "flex", gap: "6px", alignItems: "flex-end", height: "60px", marginBottom: "12px" }}>
+                  {[
+                    { label: "Базовая", val: currentCost.base * singleMultiplier, color: "#3b82f6" },
+                    { label: "Рефриж.", val: currentCost.refer * singleMultiplier, color: "#06b6d4" },
+                    { label: "ЧЗ", val: currentCost.chz * singleMultiplier, color: "#a855f7" },
+                    { label: "Меркурий", val: currentCost.mercury * singleMultiplier, color: "#f59e0b" },
+                    { label: "Срочность", val: currentCost.urgency * singleMultiplier, color: "#ef4444" },
+                  ].filter(b => b.val > 0).map((b, i) => {
+                    const h = currentCost.adjusted > 0 ? (b.val / currentCost.adjusted) * 50 + 10 : 10;
+                    return (
+                      <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", flex: 1 }}>
+                        <div style={{ fontSize: "11px", fontFamily: font, color: b.color, fontWeight: 600 }}>{b.val.toFixed(1)}</div>
+                        <div style={{ width: "100%", height: `${h}px`, background: `linear-gradient(180deg, ${b.color}, ${b.color}60)`, borderRadius: "4px 4px 0 0" }} />
+                        <div style={{ fontSize: "10px", color: "#475569" }}>{b.label}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </Section>
+
+            {/* ─── ZONE COMPARISON ─── */}
+            <Section title="5 · Сравнение по зонам удалённости">
+              <div style={styles.card}>
+                {allZoneCosts.map((c) => (
+                  <ZoneBar key={c.zone.id} zone={c.zone} value={c.adjusted} maxValue={maxCost} />
+                ))}
+                <div style={{ marginTop: "16px", fontSize: "11px", color: "#475569", fontFamily: font }}>
+                  Множитель удалённости: зона 100+ км → ×{(allZoneCosts[3].adjusted / allZoneCosts[0].adjusted).toFixed(1)} к ближней зоне
+                </div>
+              </div>
+            </Section>
+
+            {/* ─── FULL MATRIX ─── */}
+            <Section title="6 · Сводная матрица наценок по всем категориям">
+              <div style={{ ...styles.card, overflowX: "auto", padding: "0" }}>
+                <table style={styles.table}>
+                  <thead>
+                    <tr>
+                      <th style={styles.th}>Категория</th>
+                      <th style={styles.th}>Режим</th>
+                      {ZONES.map((z) => (
+                        <th key={z.id} style={{ ...styles.th, color: z.color }}>{z.label}</th>
+                      ))}
+                      {ZONES.map((z) => (
+                        <th key={z.id + "_m"} style={{ ...styles.th, color: z.color, fontSize: "10px" }}>Наценка {z.label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fullMatrix.map((row) => (
+                      <tr key={row.category.id} style={{ background: row.category.id === selectedCat ? "#1e293b20" : "transparent" }}>
+                        <td style={{ ...styles.td, fontWeight: 600, color: "#e2e8f0" }}>
+                          {row.category.icon} {row.category.name}
+                        </td>
+                        <td style={{ ...styles.td, fontSize: "11px", color: "#64748b" }}>{row.category.tempRegime}</td>
+                        {row.zones.map((z) => (
+                          <td key={z.zone.id} style={{ ...styles.td, color: z.zone.color }}>{z.cost.toFixed(1)} ₽</td>
+                        ))}
+                        {row.zones.map((z) => {
+                          const mColor = z.markup > 25 ? "#ef4444" : z.markup > 15 ? "#f97316" : z.markup > 8 ? "#eab308" : "#22c55e";
+                          return (
+                            <td key={z.zone.id + "_m"} style={{ ...styles.td, color: mColor, fontWeight: 600 }}>
+                              +{z.markup.toFixed(1)}%
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div style={{ padding: "10px 14px", fontSize: "11px", color: "#475569", borderTop: "1px solid #1e293b" }}>
+                  * Наценки рассчитаны при закупочной цене {purchasePrice} ₽ и типичном весе каждой категории
+                </div>
+              </div>
+            </Section>
+
+            {/* ─── METHODOLOGY NOTES ─── */}
+            <Section title="7 · Методические указания">
+              <div style={styles.grid2}>
+                <div style={styles.card}>
+                  <div style={{ fontSize: "13px", fontWeight: 600, color: "#e2e8f0", marginBottom: "10px" }}>Сезонные коэффициенты</div>
+                  <div style={{ fontSize: "12px", color: "#94a3b8", lineHeight: 1.7 }}>
+                    <div>Декабрь (предНГ пик): <strong style={{ color: "#f97316" }}>×1,3–1,4</strong></div>
+                    <div>Ночные / выходные: <strong style={{ color: "#f97316" }}>×1,5</strong></div>
+                    <div>Рост тарифов 2024–2026: <strong style={{ color: "#ef4444" }}>+30–50% к базе</strong></div>
+                    <div style={{ marginTop: "8px", color: "#475569" }}>Платные дороги: ЦКАД +300–800 ₽/рейс, Платон 3,05 ₽/км</div>
+                  </div>
+                </div>
+                <div style={styles.card}>
+                  <div style={{ fontSize: "13px", fontWeight: 600, color: "#e2e8f0", marginBottom: "10px" }}>Регуляторные затраты</div>
+                  <div style={{ fontSize: "12px", color: "#94a3b8", lineHeight: 1.7 }}>
+                    <div>ЧЗ приёмка без агрегации: <strong style={{ color: "#a855f7" }}>×3 время</strong></div>
+                    <div>Стоимость кода Data Matrix: <strong>0,50 ₽/шт</strong></div>
+                    <div>ФГИС «Меркурий»: обязателен для мяса, молока</div>
+                    <div>Пропуск МКАД (&gt; 3,5 т): <strong>ночная доставка</strong></div>
+                    <div style={{ color: "#475569", marginTop: "4px" }}>Штраф без пропуска: 7 500–10 000 ₽</div>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ ...styles.card, marginTop: "4px" }}>
+                <div style={{ fontSize: "13px", fontWeight: 600, color: "#e2e8f0", marginBottom: "10px" }}>Рекомендации по оптимизации</div>
+                <div style={{ fontSize: "12px", color: "#94a3b8", lineHeight: 1.8 }}>
+                  <div>① <strong>Маршрутный развоз</strong> (5 т, 8–10 АЗС) снижает ставку в 4–5 раз vs разовая Газель</div>
+                  <div>② <strong>Консолидация</strong> через 1–3 агрегатора (РусХОЛТС, Гаппар) повышает fill rate с 55% до 85%+</div>
+                  <div>③ <strong>Кросс-доки вдоль ЦКАД</strong> сокращают плечо для зон 60–120 км до 30–50 км</div>
+                  <div>④ <strong>TMS-оптимизация</strong> (Яндекс Маршрутизация) — экономия 15% пробега, +20% точек/маршрут</div>
+                  <div>⑤ <strong>Агрегация коробов ЧЗ</strong> — ускоряет приёмку в 3 раза, снижая простой транспорта</div>
+                </div>
+              </div>
+            </Section>
+
+            {/* FOOTER */}
+            <div style={{ textAlign: "center", padding: "20px 0 40px", fontSize: "11px", color: "#334155", fontFamily: font }}>
+              Методика расчёта · Логистика ТНП на АЗС Роснефть · Московская область · 2026
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
